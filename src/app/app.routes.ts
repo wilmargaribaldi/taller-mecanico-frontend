@@ -18,6 +18,7 @@ export const routes: Routes = [
     path: '',
     component: ShellComponent,
     canActivate: [authGuard],
+    canActivateChild: [authGuard], // revisa el vencimiento del token en cada cambio de pantalla
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
       { path: 'dashboard', component: DashboardComponent, canActivate: [rolGuard], data: { roles: ['ADMINISTRADOR', 'RECEPCIONISTA'] } },

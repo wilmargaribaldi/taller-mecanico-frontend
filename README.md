@@ -16,15 +16,9 @@ Abrir http://localhost:4200
 ## Qué hay
 - `layout/` menú lateral y cabecera (el menú cambia según el rol)
 - `features/` una carpeta por pantalla: login, dashboard, clientes, repuestos, ordenes, reportes
-- `core/` **lo que deben completar** (cada archivo tiene un TODO):
-  - `auth.service.ts`: login contra el backend y guardar el token
-  - `auth.interceptor.ts`: agregar el token a cada petición
-  - `auth.guard.ts` y `rol.guard.ts`: proteger las rutas
+- `core/` sesión y permisos: `auth.service.ts` (login y token), `auth.interceptor.ts` (token en cada petición y aviso de sesión expirada), `auth.guard.ts` y `rol.guard.ts` (rutas protegidas)
+
+El login ya usa el backend (debe estar levantado en `http://localhost:8080`). El resto de pantallas todavía muestra datos de ejemplo.
 
 ## Usuarios de prueba
-Los que cargó el script `datos_iniciales_semana4.sql` del backend (admin, recepcion y mecanico).
-
-## Tarea de la semana 5
-1. Conectar el login y guardar el token.
-2. Interceptor y guards por rol.
-3. Clientes: listar, buscar y crear desde el backend, con validaciones.
+Los que carga el script `scripts/datos_iniciales.sql` del backend (admin, recepcion y mecanico).
