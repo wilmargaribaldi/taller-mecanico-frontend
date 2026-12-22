@@ -33,7 +33,7 @@
         </label>
       </div>
 
-      <button class="btn" type="submit" [disabled]="form.invalid">Ingresar</button>
+      <button class="btn" type="submit" [disabled]="form.invalid || enviando">Ingresar</button>
       <p class="ayuda" style="text-align: center; margin-top: 12px;">¿Olvidó su contraseña? Consulte al administrador</p>
     </form>
   </section>
