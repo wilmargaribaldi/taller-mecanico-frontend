@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../core/auth.service';
 
@@ -6,8 +6,8 @@ interface OpcionMenu { texto: string; ruta: string; roles: string[]; }
 
 @Component({
   selector: 'app-shell',
-  standalone: true,
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './shell.component.html',
 })
 export class ShellComponent {

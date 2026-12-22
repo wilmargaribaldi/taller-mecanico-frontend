@@ -1,15 +1,15 @@
-# Taller Mecánico · Frontend (Angular 17)
+# Taller Mecánico · Frontend (Angular 22)
 
 Maqueta completa de las 8 pantallas del prototipo, con datos de ejemplo. Su trabajo es **conectarla** al backend.
 
 ## Requisitos
-- Node.js 20 LTS (mínimo 18.13). Con nvm: `nvm install 20` y `nvm use 20`
-- Angular CLI 17: `npm install -g @angular/cli@17`
+- Node.js 24.15 o superior de la serie 24 (también sirve 22.22.3+ o 26+)
+- No hace falta instalar Angular CLI global: los comandos usan la del proyecto
 
 ## Ejecutar
 ```
 npm install
-ng serve
+npm start
 ```
 Abrir http://localhost:4200
 
