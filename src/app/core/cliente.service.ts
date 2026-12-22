@@ -24,6 +24,10 @@ export class ClienteService {
     return this.http.get<Pagina<Cliente>>(URL, { params: { buscar, page } });
   }
 
+  obtener(id: number): Observable<Cliente> {
+    return this.http.get<Cliente>(`${URL}/${id}`);
+  }
+
   // Sin id crea el cliente; con id lo actualiza.
   guardar(id: number | null, datos: ClienteDatos): Observable<Cliente> {
     return id === null ? this.http.post<Cliente>(URL, datos) : this.http.put<Cliente>(`${URL}/${id}`, datos);
