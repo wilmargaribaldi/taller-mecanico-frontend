@@ -8,6 +8,7 @@ import { mensajeError, Pagina } from '../../core/api';
 import { Cliente, ClienteDatos, ClienteService, OrdenResumen } from '../../core/cliente.service';
 import { PaginacionComponent } from '../../core/paginacion.component';
 import { obligatorio } from '../../core/validadores';
+import { Vehiculo, VehiculoService } from '../../core/vehiculo.service';
 import { VehiculosComponent } from './vehiculos.component';
 
 // Igual que ClienteRequest: un DNI tiene 8 digitos; los demas tipos solo validan la longitud.
@@ -24,6 +25,8 @@ function dniValido(form: AbstractControl): ValidationErrors | null {
 })
 export class ClientesComponent {
   buscar = '';
+  placa = '';
+  porPlaca: Pagina<Vehiculo> | null = null;
   pagina: Pagina<Cliente> | null = null;
   elegido: Cliente | null = null;
   historial: Pagina<OrdenResumen> | null = null;
@@ -34,6 +37,8 @@ export class ClientesComponent {
   errorForm = '';
   private peticionLista?: Subscription;
   private peticionHistorial?: Subscription;
+  private peticionPlaca?: Subscription;
+  private peticionDuenio?: Subscription;
 
   form = this.fb.group({
     tipoDocumento: ['DNI'],
@@ -44,7 +49,7 @@ export class ClientesComponent {
     direccion: [''],
   }, { validators: dniValido });
 
-  constructor(private fb: FormBuilder, private clientes: ClienteService) {
+  constructor(private fb: FormBuilder, private clientes: ClienteService, private vehiculos: VehiculoService) {
     this.cargar(0);
   }
 
@@ -74,6 +79,38 @@ export class ClientesComponent {
       },
       error: (e: HttpErrorResponse) => this.error = mensajeError(e),
     });
+  }
+
+  buscarPlaca(page: number): void {
+    this.peticionPlaca?.unsubscribe();
+    if (!this.placa.trim()) {
+      this.porPlaca = null;
+      return;
+    }
+    this.peticionPlaca = this.vehiculos.buscar(this.placa, page).subscribe({
+      next: (p) => {
+        if (!p.content.length && p.page.number > 0) {
+          this.buscarPlaca(p.page.number - 1);
+          return;
+        }
+        this.porPlaca = p;
+      },
+      error: (e: HttpErrorResponse) => this.error = mensajeError(e),
+    });
+  }
+
+  elegirDuenio(vehiculo: Vehiculo): void {
+    this.peticionDuenio?.unsubscribe();
+    this.peticionDuenio = this.clientes.obtener(vehiculo.clienteId).subscribe({
+      next: (cliente) => this.elegir(cliente),
+      error: (e: HttpErrorResponse) => this.error = mensajeError(e),
+    });
+  }
+
+  // Un vehiculo cambio: la placa puede aparecer en el historial y en la busqueda.
+  recargarPorVehiculo(): void {
+    this.cargarHistorial(this.historial?.page.number ?? 0);
+    this.buscarPlaca(this.porPlaca?.page.number ?? 0);
   }
 
   elegir(cliente: Cliente): void {
@@ -116,6 +153,7 @@ export class ClientesComponent {
         this.mostrarForm = false;
         this.elegir(cliente);
         this.cargar(this.pagina?.page.number ?? 0);
+        this.buscarPlaca(this.porPlaca?.page.number ?? 0); // muestra el nombre del duenio
       },
       error: (e: HttpErrorResponse) => {
         this.enviando = false;
