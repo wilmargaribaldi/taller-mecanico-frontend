@@ -7,6 +7,7 @@ import { DashboardComponent } from './features/dashboard/dashboard.component';
 import { ClientesComponent } from './features/clientes/clientes.component';
 import { RepuestosComponent } from './features/repuestos/repuestos.component';
 import { ServiciosComponent } from './features/servicios/servicios.component';
+import { UsuariosComponent } from './features/usuarios/usuarios.component';
 import { OrdenesListaComponent } from './features/ordenes/ordenes-lista.component';
 import { OrdenFormComponent } from './features/ordenes/orden-form.component';
 import { OrdenDetalleComponent } from './features/ordenes/orden-detalle.component';
@@ -29,6 +30,7 @@ export const routes: Routes = [
       { path: 'ordenes', component: OrdenesListaComponent },
       { path: 'ordenes/nueva', component: OrdenFormComponent, canActivate: [rolGuard], data: { roles: ['ADMINISTRADOR', 'RECEPCIONISTA'] } },
       { path: 'ordenes/:id', component: OrdenDetalleComponent },
+      { path: 'usuarios', component: UsuariosComponent, canActivate: [rolGuard], data: { roles: ['ADMINISTRADOR'] } },
       { path: 'reportes', component: ReportesComponent, canActivate: [rolGuard], data: { roles: ['ADMINISTRADOR'] } },
     ],
   },

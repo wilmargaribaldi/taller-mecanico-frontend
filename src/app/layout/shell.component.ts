@@ -17,6 +17,7 @@ export class ShellComponent {
     { texto: 'Órdenes', ruta: '/ordenes', roles: ['ADMINISTRADOR', 'RECEPCIONISTA', 'MECANICO'] },
     { texto: 'Repuestos', ruta: '/repuestos', roles: ['ADMINISTRADOR', 'RECEPCIONISTA', 'MECANICO'] },
     { texto: 'Servicios', ruta: '/servicios', roles: ['ADMINISTRADOR', 'RECEPCIONISTA', 'MECANICO'] },
+    { texto: 'Usuarios', ruta: '/usuarios', roles: ['ADMINISTRADOR'] },
     { texto: 'Reportes', ruta: '/reportes', roles: ['ADMINISTRADOR'] },
   ];
   menu: OpcionMenu[];
