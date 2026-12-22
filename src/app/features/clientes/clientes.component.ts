@@ -1,65 +1,144 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { AbstractControl, FormBuilder, FormsModule, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
+import { mensajeError, Pagina } from '../../core/api';
+import { Cliente, ClienteDatos, ClienteService, OrdenResumen } from '../../core/cliente.service';
+import { PaginacionComponent } from '../../core/paginacion.component';
+import { obligatorio } from '../../core/validadores';
+import { VehiculosComponent } from './vehiculos.component';
+
+// Igual que ClienteRequest: un DNI tiene 8 digitos; los demas tipos solo validan la longitud.
+function dniValido(form: AbstractControl): ValidationErrors | null {
+  const { tipoDocumento, numeroDocumento } = form.value;
+  return tipoDocumento === 'DNI' && !/^\d{8}$/.test((numeroDocumento ?? '').trim()) ? { dni: true } : null;
+}
 
 @Component({
   selector: 'app-clientes',
-  imports: [FormsModule, ReactiveFormsModule, RouterLink],
+  imports: [FormsModule, ReactiveFormsModule, RouterLink, DatePipe, PaginacionComponent, VehiculosComponent],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './clientes.component.html',
 })
 export class ClientesComponent {
-  // TODO semana 5: crear ClienteService con HttpClient y reemplazar estos datos de ejemplo
   buscar = '';
+  pagina: Pagina<Cliente> | null = null;
+  elegido: Cliente | null = null;
+  historial: Pagina<OrdenResumen> | null = null;
   mostrarForm = false;
-  clientes = [
-    { id: 1, documento: '74125896', nombres: 'Juan Pérez', telefono: '987654321', correo: 'juan.perez@correo.com', direccion: 'Av. Ejército 123' },
-    { id: 2, documento: '45871236', nombres: 'María Soto', telefono: '954123789', correo: 'maria.soto@correo.com', direccion: 'Calle Mercaderes 45' },
-    { id: 3, documento: '20458796', nombres: 'Transportes Andes', telefono: '958741236', correo: 'andes@correo.com', direccion: 'Parque Industrial' },
-    { id: 4, documento: '70123456', nombres: 'Pedro Luna', telefono: '941258963', correo: 'pedro.luna@correo.com', direccion: 'Av. Dolores 800' },
-  ];
-  vehiculos = [
-    { clienteId: 1, placa: 'ABC-123', marca: 'Toyota', modelo: 'Hilux', anio: 2018 },
-    { clienteId: 1, placa: 'XYZ-889', marca: 'Kia', modelo: 'Rio', anio: 2020 },
-    { clienteId: 2, placa: 'CDE-221', marca: 'Hyundai', modelo: 'Tucson', anio: 2019 },
-    { clienteId: 3, placa: 'BKT-554', marca: 'Volvo', modelo: 'FH', anio: 2017 },
-  ];
-  historial = [
-    { clienteId: 1, id: 142, placa: 'ABC-123', fecha: '23/11/2026', estado: 'Entregado' },
-    { clienteId: 1, id: 118, placa: 'XYZ-889', fecha: '02/11/2026', estado: 'Entregado' },
-    { clienteId: 2, id: 140, placa: 'CDE-221', fecha: '22/11/2026', estado: 'Reparación' },
-  ];
-  elegido = this.clientes[0];
+  editando: number | null = null; // id del cliente en el formulario; null = nuevo
+  enviando = false;
+  error = '';
+  errorForm = '';
+  private peticionLista?: Subscription;
+  private peticionHistorial?: Subscription;
 
-  // TODO semana 5: validadores (documento de 8 digitos, nombres obligatorios, correo con formato)
   form = this.fb.group({
     tipoDocumento: ['DNI'],
-    numeroDocumento: [''],
-    nombres: [''],
-    telefono: [''],
-    correo: [''],
+    numeroDocumento: ['', obligatorio],
+    nombres: ['', obligatorio],
+    telefono: ['', obligatorio],
+    correo: ['', Validators.email],
     direccion: [''],
-  });
+  }, { validators: dniValido });
 
-  constructor(private fb: FormBuilder) {}
-
-  get filtrados() {
-    const t = this.buscar.toLowerCase();
-    return this.clientes.filter((c) => c.nombres.toLowerCase().includes(t) || c.documento.includes(t));
+  constructor(private fb: FormBuilder, private clientes: ClienteService) {
+    this.cargar(0);
   }
-  get vehiculosDelCliente() { return this.vehiculos.filter((v) => v.clienteId === this.elegido.id); }
-  get historialDelCliente() { return this.historial.filter((h) => h.clienteId === this.elegido.id); }
+
+  get documentoInvalido(): boolean {
+    return this.invalido('numeroDocumento') || (this.form.hasError('dni') && this.form.controls.numeroDocumento.touched);
+  }
 
   invalido(campo: string): boolean {
     const c = this.form.get(campo);
     return !!c && c.invalid && c.touched;
   }
-  claseEstado(estado: string): string { return estado.toLowerCase().replace('ó', 'o').replace('í', 'i'); }
 
-  elegir(c: any): void { this.elegido = c; }
+  cargar(page: number): void {
+    this.error = '';
+    this.peticionLista?.unsubscribe(); // una respuesta atrasada no debe pisar a la actual
+    this.peticionLista = this.clientes.listar(this.buscar, page).subscribe({
+      next: (p) => {
+        // Al eliminar el ultimo de una pagina se retrocede a la anterior.
+        if (!p.content.length && p.page.number > 0) {
+          this.cargar(p.page.number - 1);
+          return;
+        }
+        this.pagina = p;
+        if (!this.elegido && p.content.length) {
+          this.elegir(p.content[0]);
+        }
+      },
+      error: (e: HttpErrorResponse) => this.error = mensajeError(e),
+    });
+  }
+
+  elegir(cliente: Cliente): void {
+    this.error = '';
+    this.elegido = cliente;
+    this.historial = null;
+    this.cargarHistorial(0);
+  }
+
+  cargarHistorial(page: number): void {
+    this.peticionHistorial?.unsubscribe();
+    this.peticionHistorial = this.clientes.ordenes(this.elegido!.id, page).subscribe({
+      next: (p) => this.historial = p,
+      error: (e: HttpErrorResponse) => this.error = mensajeError(e),
+    });
+  }
+
+  nuevo(): void {
+    this.abrirForm(null);
+  }
+
+  editar(): void {
+    this.abrirForm(this.elegido);
+    window.scrollTo({ top: 0, behavior: 'smooth' }); // en tableta el formulario queda arriba de la ficha
+  }
+
+  private abrirForm(cliente: Cliente | null): void {
+    this.editando = cliente?.id ?? null;
+    this.errorForm = '';
+    this.form.reset(cliente ?? { tipoDocumento: 'DNI' });
+    this.mostrarForm = true;
+  }
 
   guardar(): void {
-    // TODO: POST /api/clientes y refrescar la lista
-    this.mostrarForm = false;
+    this.errorForm = '';
+    this.enviando = true;
+    this.clientes.guardar(this.editando, this.form.value as ClienteDatos).subscribe({
+      next: (cliente) => {
+        this.enviando = false;
+        this.mostrarForm = false;
+        this.elegir(cliente);
+        this.cargar(this.pagina?.page.number ?? 0);
+      },
+      error: (e: HttpErrorResponse) => {
+        this.enviando = false;
+        this.errorForm = mensajeError(e);
+      },
+    });
+  }
+
+  eliminar(): void {
+    const cliente = this.elegido!;
+    if (!confirm(`¿Eliminar al cliente ${cliente.nombres}?`)) {
+      return;
+    }
+    this.error = '';
+    this.clientes.eliminar(cliente.id).subscribe({
+      next: () => {
+        if (this.editando === cliente.id) {
+          this.mostrarForm = false;
+        }
+        this.elegido = null;
+        this.cargar(this.pagina?.page.number ?? 0);
+      },
+      error: (e: HttpErrorResponse) => this.error = mensajeError(e), // 409 si tiene vehiculos
+    });
   }
 }
