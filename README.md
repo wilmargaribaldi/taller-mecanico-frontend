@@ -18,7 +18,7 @@ Abrir http://localhost:4200
 - `features/` una carpeta por pantalla: login, dashboard, clientes, repuestos, ordenes, reportes
 - `core/` sesión y permisos: `auth.service.ts` (login y token), `auth.interceptor.ts` (token en cada petición y aviso de sesión expirada), `auth.guard.ts` y `rol.guard.ts` (rutas protegidas)
 
-El login ya usa el backend (debe estar levantado en `http://localhost:8080`). El resto de pantallas todavía muestra datos de ejemplo.
+El login y la pantalla de clientes ya usan el backend (debe estar levantado en `http://localhost:8080`). El resto de pantallas todavía muestra datos de ejemplo.
 
 ## Usuarios de prueba
 Los que carga el script `scripts/datos_iniciales.sql` del backend (admin, recepcion y mecanico).
