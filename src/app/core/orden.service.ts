@@ -38,7 +38,7 @@ export interface FiltrosOrden {
 }
 
 export interface LineaServicio { id: number; nombre: string; cantidad: number; precio: number; }
-export interface LineaRepuesto { id: number; codigo: string; nombre: string; cantidad: number; precioUnitario: number; }
+export interface LineaRepuesto { id: number; repuestoId: number; codigo: string; nombre: string; cantidad: number; precioUnitario: number; }
 // Como OrdenResponse: trae cliente y vehiculo porque el Mecanico no puede pedirlos aparte.
 export interface Orden {
   id: number;
@@ -103,5 +103,18 @@ export class OrdenService {
 
   anular(id: number, comentario: string): Observable<Orden> {
     return this.http.patch<Orden>(`${URL}/${id}/anular`, { comentario });
+  }
+
+  // Un campo vacio conserva lo que ya estaba guardado.
+  diagnosticar(id: number, diagnostico: string, trabajosRealizados: string): Observable<Orden> {
+    return this.http.patch<Orden>(`${URL}/${id}/diagnostico`, { diagnostico, trabajosRealizados });
+  }
+
+  agregarRepuesto(id: number, repuestoId: number, cantidad: number): Observable<unknown> {
+    return this.http.post(`${URL}/${id}/repuestos`, { repuestoId, cantidad });
+  }
+
+  quitarRepuesto(id: number, detalleId: number): Observable<void> {
+    return this.http.delete<void>(`${URL}/${id}/repuestos/${detalleId}`);
   }
 }

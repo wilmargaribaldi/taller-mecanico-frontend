@@ -1,0 +1,62 @@
+<div class="card">
+  <h3>Servicios y repuestos</h3>
+  <div class="tabla-wrap" style="overflow-x: auto;">
+    <table>
+      <thead><tr><th>Servicio</th><th class="num">Cant.</th><th class="num">Precio</th><th class="num">Subtotal</th></tr></thead>
+      <tbody>
+        @for (s of orden.servicios; track s.id) {
+          <tr><td>{{ s.nombre }}</td><td class="num">{{ s.cantidad }}</td><td class="num">{{ s.precio.toFixed(2) }}</td><td class="num">{{ (s.precio * s.cantidad).toFixed(2) }}</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (envio.error) { <div class="aviso-error" role="alert">{{ envio.error }}</div> }
+  <div class="tabla-wrap" style="overflow-x: auto;">
+    <table>
+      <thead><tr><th>Repuesto</th><th class="num">Cant.</th><th class="num">Precio</th><th class="num">Subtotal</th>@if (puedeQuitar) { <th></th> }</tr></thead>
+      <tbody>
+        @for (r of orden.repuestos; track r.id) {
+          <tr>
+            <td>{{ r.codigo }} · {{ r.nombre }}</td><td class="num">{{ r.cantidad }}</td><td class="num">{{ r.precioUnitario.toFixed(2) }}</td><td class="num">{{ (r.precioUnitario * r.cantidad).toFixed(2) }}</td>
+            @if (puedeQuitar) { <td><button type="button" class="btn btn-pel btn-peq" [disabled]="envio.enviando" (click)="quitar(r)">Quitar</button></td> }
+          </tr>
+        } @empty {
+          <tr><td [attr.colspan]="puedeQuitar ? 5 : 4">Sin repuestos</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (puedeAgregar) {
+    <div class="campo"><label for="buscarRepuesto">Agregar repuesto</label>
+      <input id="buscarRepuesto" [(ngModel)]="buscar" (ngModelChange)="buscarRepuestos()" placeholder="Código o nombre" autocomplete="off">
+    </div>
+    @if (errorBusqueda) { <div class="aviso-error" role="alert">{{ errorBusqueda }}</div> }
+    @if (hallados) {
+      <div class="tabla-wrap" style="overflow-x: auto;">
+        <table>
+          <thead><tr><th>Código</th><th>Repuesto</th><th class="num">Stock</th><th class="num">Precio</th><th class="num">Cant.</th><th></th></tr></thead>
+          <tbody>
+            @for (r of hallados.content; track r.id) {
+              <tr>
+                <td>{{ r.codigo }}</td><td>{{ r.nombre }}</td><td class="num">{{ r.stock }}</td><td class="num">{{ r.precioVenta.toFixed(2) }}</td>
+                @if (r.stock === 0) {
+                  <td></td><td><small>Sin stock</small></td>
+                } @else {
+                  <td class="num"><input #cantidad type="number" min="1" [max]="r.stock" value="1" style="width: 70px;" [attr.aria-label]="'Cantidad de ' + r.nombre"></td>
+                  <td><button type="button" class="btn btn-nar btn-peq" [disabled]="envio.enviando" (click)="agregar(r, cantidad.valueAsNumber)">+ Agregar</button></td>
+                }
+              </tr>
+            } @empty {
+              <tr><td colspan="6">No hay repuestos con ese filtro</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (hallados.page.totalPages > 1) {
+        <p class="ayuda">Hay más resultados: escriba algo más preciso.</p>
+      }
+    }
+  }
+</div>

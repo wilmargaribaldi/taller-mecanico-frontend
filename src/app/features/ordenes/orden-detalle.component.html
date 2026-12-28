@@ -78,10 +78,8 @@
       </div>
     </div>
 
-    <div class="card">
-      <h3>Trabajos realizados</h3>
-      <p>Diagnóstico: {{ orden.diagnostico || '—' }}<br>Trabajos: {{ orden.trabajosRealizados || '—' }}</p>
-
+    <!-- display: grid para que la tarjeta ocupe todo el alto de la fila -->
+    <app-trabajos [orden]="orden" (cambio)="cargar()" style="display: grid;">
       @if (estado.error) { <div class="aviso-error" role="alert">{{ estado.error }}</div> }
       @if (siguiente) {
         <div class="fila">
@@ -98,8 +96,10 @@
           <div class="fijo"><button type="button" class="btn btn-pel btn-peq" [disabled]="!motivo.trim() || estado.enviando" (click)="anular()">Anular orden</button></div>
         </div>
       }
-    </div>
+    </app-trabajos>
   </div>
+
+  <app-orden-repuestos [orden]="orden" (cambio)="cargar()" />
 }
 
 <a routerLink="/ordenes">← Volver al listado</a>
