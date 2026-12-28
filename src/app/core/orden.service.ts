@@ -38,7 +38,7 @@ export interface FiltrosOrden {
 }
 
 export interface LineaServicio { id: number; nombre: string; cantidad: number; precio: number; }
-export interface LineaRepuesto { id: number; codigo: string; nombre: string; cantidad: number; precioUnitario: number; }
+export interface LineaRepuesto { id: number; repuestoId: number; codigo: string; nombre: string; cantidad: number; precioUnitario: number; }
 // Como OrdenResponse: trae cliente y vehiculo porque el Mecanico no puede pedirlos aparte.
 export interface Orden {
   id: number;
@@ -68,6 +68,16 @@ export interface OrdenEdicion {
   fechaEntregaEst: string;
 }
 export interface CambioEstado { fecha: string; estado: string; usuario: string; comentario: string | null; }
+// usuario (quien registro la respuesta), medio y fechaRespuesta son null mientras esta PENDIENTE.
+export interface Cotizacion {
+  id: number;
+  monto: number;
+  estado: string;
+  fechaEmision: string;
+  fechaRespuesta: string | null;
+  medio: string | null;
+  usuario: string | null;
+}
 
 const URL = `${API_URL}/api/ordenes`;
 
@@ -103,5 +113,32 @@ export class OrdenService {
 
   anular(id: number, comentario: string): Observable<Orden> {
     return this.http.patch<Orden>(`${URL}/${id}/anular`, { comentario });
+  }
+
+  // Un campo vacio conserva lo que ya estaba guardado.
+  diagnosticar(id: number, diagnostico: string, trabajosRealizados: string): Observable<Orden> {
+    return this.http.patch<Orden>(`${URL}/${id}/diagnostico`, { diagnostico, trabajosRealizados });
+  }
+
+  agregarRepuesto(id: number, repuestoId: number, cantidad: number): Observable<unknown> {
+    return this.http.post(`${URL}/${id}/repuestos`, { repuestoId, cantidad });
+  }
+
+  quitarRepuesto(id: number, detalleId: number): Observable<void> {
+    return this.http.delete<void>(`${URL}/${id}/repuestos/${detalleId}`);
+  }
+
+  // shortcut: una sola pagina de 100 cotizaciones; una orden normal tiene una o dos.
+  cotizaciones(id: number): Observable<Pagina<Cotizacion>> {
+    return this.http.get<Pagina<Cotizacion>>(`${URL}/${id}/cotizaciones`, { params: { size: 100 } });
+  }
+
+  cotizar(id: number, monto: number): Observable<Cotizacion> {
+    return this.http.post<Cotizacion>(`${URL}/${id}/cotizaciones`, { monto });
+  }
+
+  // estado: APROBADA o RECHAZADA; medio: PRESENCIAL, TELEFONO, WHATSAPP o CORREO.
+  responderCotizacion(cotizacionId: number, estado: string, medio: string): Observable<Cotizacion> {
+    return this.http.patch<Cotizacion>(`${API_URL}/api/cotizaciones/${cotizacionId}`, { estado, medio });
   }
 }

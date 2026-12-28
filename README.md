@@ -1,6 +1,6 @@
 # Taller Mecánico · Frontend (Angular 22)
 
-Maqueta completa de las 8 pantallas del prototipo, con datos de ejemplo. Su trabajo es **conectarla** al backend.
+Aplicación web del taller: acompaña cada servicio desde el ingreso del vehículo hasta la entrega. Parte de la maqueta del profesor, conectada al backend ([taller-mecanico-backend](https://github.com/wilmargaribaldi/taller-mecanico-backend)).
 
 ## Requisitos
 - Node.js 24.15 o superior de la serie 24 (también sirve 22.22.3+ o 26+)
@@ -18,7 +18,7 @@ Abrir http://localhost:4200
 - `features/` una carpeta por pantalla: login, dashboard, clientes, repuestos, servicios, usuarios, ordenes, reportes
 - `core/` sesión y permisos: `auth.service.ts` (login y token), `auth.interceptor.ts` (token en cada petición y aviso de sesión expirada), `auth.guard.ts` y `rol.guard.ts` (rutas protegidas)
 
-El login, clientes y vehículos, repuestos, servicios y usuarios ya usan el backend (debe estar levantado en `http://localhost:8080`). El resto de pantallas todavía muestra datos de ejemplo.
+El login, clientes y vehículos, repuestos, servicios, usuarios y órdenes (listado, alta y seguimiento con diagnóstico, repuestos y cotizaciones) usan el backend, que debe estar levantado en `http://localhost:8080`. El dashboard y los reportes muestran datos de ejemplo, y los pagos y el PDF están pendientes (Sprint 3).
 
 En repuestos, servicios y usuarios, crear, editar y desactivar es solo del Administrador.
 
