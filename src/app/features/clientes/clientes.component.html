@@ -29,34 +29,9 @@
     }
 
     @if (mostrarForm) {
-      <form class="card" [formGroup]="form" (ngSubmit)="guardar()">
-        <h3>{{ editando === null ? 'Nuevo cliente' : 'Editar cliente' }}</h3>
-        @if (errorForm) { <div class="aviso-error" role="alert">{{ errorForm }}</div> }
-        <div class="fila">
-          <div class="fijo" style="width: 110px;"><label for="tipoDocumento">Tipo</label>
-            <select id="tipoDocumento" formControlName="tipoDocumento"><option>DNI</option><option>RUC</option><option>CE</option></select>
-          </div>
-          <div><label for="numeroDocumento">N.º de documento</label><input id="numeroDocumento" formControlName="numeroDocumento" maxlength="15">
-            @if (documentoInvalido) { <span class="error">Documento inválido (el DNI tiene 8 dígitos)</span> }
-          </div>
-        </div>
-        <div class="campo" style="margin-top: 12px;"><label for="nombres">Nombres</label><input id="nombres" formControlName="nombres" maxlength="120">
-          @if (invalido('nombres')) { <span class="error">Los nombres son obligatorios</span> }
-        </div>
-        <div class="fila">
-          <div><label for="telefono">Teléfono</label><input id="telefono" formControlName="telefono" maxlength="15">
-            @if (invalido('telefono')) { <span class="error">El teléfono es obligatorio</span> }
-          </div>
-          <div><label for="correo">Correo</label><input id="correo" formControlName="correo" maxlength="120">
-            @if (invalido('correo')) { <span class="error">Correo inválido</span> }
-          </div>
-        </div>
-        <div class="campo" style="margin-top: 12px;"><label for="direccion">Dirección</label><input id="direccion" formControlName="direccion" maxlength="200"></div>
-        <div class="acciones">
-          <button class="btn btn-sec" type="button" (click)="mostrarForm = false">Cancelar</button>
-          <button class="btn" type="submit" [disabled]="form.invalid || enviando">Guardar cliente</button>
-        </div>
-      </form>
+      <div class="card">
+        <app-cliente-form [cliente]="enForm" (guardado)="clienteGuardado($event)" (cancelado)="mostrarForm = false" />
+      </div>
     }
 
     @if (pagina) {

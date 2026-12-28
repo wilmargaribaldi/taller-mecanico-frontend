@@ -27,32 +27,9 @@
 <button type="button" class="btn btn-nar btn-peq" (click)="abrirForm(null)">+ Vehículo</button>
 
 @if (mostrarForm) {
-  <form [formGroup]="form" (ngSubmit)="guardar()" style="margin-top: 12px;">
-    <h3>{{ editando === null ? 'Nuevo vehículo' : 'Editar vehículo' }}</h3>
-    @if (errorForm) { <div class="aviso-error" role="alert">{{ errorForm }}</div> }
-    <div class="fila">
-      <div><label for="placa">Placa</label><input id="placa" formControlName="placa" maxlength="10" placeholder="ABC-123">
-        @if (invalido('placa')) { <span class="error">Placa no válida (ej. ABC-123 o 1234-AB)</span> }
-      </div>
-      <div><label for="marca">Marca</label><input id="marca" formControlName="marca" maxlength="40">
-        @if (invalido('marca')) { <span class="error">La marca es obligatoria</span> }
-      </div>
-      <div><label for="modelo">Modelo</label><input id="modelo" formControlName="modelo" maxlength="40">
-        @if (invalido('modelo')) { <span class="error">El modelo es obligatorio</span> }
-      </div>
-    </div>
-    <div class="fila" style="margin-top: 12px;">
-      <div><label for="anio">Año</label><input id="anio" type="number" formControlName="anio">
-        @if (invalido('anio')) { <span class="error">Entre 1900 y {{ anioActual }}</span> }
-      </div>
-      <div><label for="color">Color</label><input id="color" formControlName="color" maxlength="30"></div>
-      <div><label for="combustible">Combustible</label><input id="combustible" formControlName="combustible" maxlength="20"></div>
-    </div>
-    <div class="acciones">
-      <button class="btn btn-sec" type="button" (click)="mostrarForm = false">Cancelar</button>
-      <button class="btn" type="submit" [disabled]="form.invalid || enviando">Guardar vehículo</button>
-    </div>
-  </form>
+  <div style="margin-top: 12px;">
+    <app-vehiculo-form [clienteId]="cliente.id" [vehiculo]="enForm" (guardado)="vehiculoGuardado()" (cancelado)="mostrarForm = false" />
+  </div>
 }
 
 @if (historialDe) {
