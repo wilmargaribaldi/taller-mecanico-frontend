@@ -11,6 +11,7 @@ export interface UsuarioDatos {
   rolId: number;
 }
 export interface Usuario { id: number; nombre: string; correo: string; rol: string; activo: boolean; }
+export interface Mecanico { id: number; nombre: string; }
 
 // shortcut: no hay endpoint de roles; los ids son los de datos_iniciales.sql del backend.
 // Si cambian los datos semilla, cambiarlos aqui.
@@ -28,6 +29,11 @@ export class UsuarioService {
 
   listar(buscar: string, rol: string, page: number): Observable<Pagina<Usuario>> {
     return this.http.get<Pagina<Usuario>>(URL, { params: { buscar, rol, page } });
+  }
+
+  // Solo los mecanicos activos; sin paginacion. Al Mecanico el backend le responde 403.
+  mecanicos(): Observable<Mecanico[]> {
+    return this.http.get<Mecanico[]>(`${URL}/mecanicos`);
   }
 
   // Sin id crea el usuario; con id lo actualiza.
