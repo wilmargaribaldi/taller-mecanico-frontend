@@ -1,36 +1,47 @@
-<h2>Órdenes de servicio</h2>
+<h2>{{ esMecanico ? 'Mis órdenes' : 'Órdenes de servicio' }}</h2>
 
 <div class="card">
   <div class="fila">
-    <div><label>Buscar</label><input [(ngModel)]="buscar" placeholder="Placa o cliente"></div>
-    <div><label>Estado</label>
-      <select [(ngModel)]="estado"><option value="">Todos</option>@for (e of estados; track e) { <option [value]="e">{{ e }}</option> }</select>
+    <div><label for="buscar">Buscar</label><input id="buscar" [(ngModel)]="filtros.buscar" (ngModelChange)="cargar(0)" placeholder="N.º, placa o cliente"></div>
+    <div><label for="estado">Estado</label>
+      <select id="estado" [(ngModel)]="filtros.estado" (ngModelChange)="cargar(0)">
+        <option value="">Todos</option>@for (e of estados; track e) { <option [value]="e">{{ e }}</option> }
+      </select>
     </div>
-    <div class="fijo"><a class="btn btn-nar" routerLink="/ordenes/nueva">+ Nueva orden</a></div>
+    @if (!esMecanico) {
+      <div><label for="mecanico">Mecánico</label>
+        <select id="mecanico" [(ngModel)]="filtros.mecanicoId" (ngModelChange)="cargar(0)">
+          <option [ngValue]="null">Todos</option>@for (m of mecanicos; track m.id) { <option [ngValue]="m.id">{{ m.nombre }}</option> }
+        </select>
+      </div>
+    }
+    <div><label for="desde">Ingreso desde</label><input id="desde" type="date" [(ngModel)]="filtros.desde" (ngModelChange)="cargar(0)"></div>
+    <div><label for="hasta">Ingreso hasta</label><input id="hasta" type="date" [(ngModel)]="filtros.hasta" (ngModelChange)="cargar(0)"></div>
+    @if (!esMecanico) {
+      <div class="fijo"><a class="btn btn-nar" routerLink="/ordenes/nueva">+ Nueva orden</a></div>
+    }
   </div>
 </div>
 
-<div class="tabla-wrap">
-  <table>
-    <thead><tr><th>N.º</th><th>Cliente</th><th>Placa</th><th>Mecánico</th><th>Estado</th><th>Ingreso</th><th class="num">Total</th><th>Acciones</th></tr></thead>
-    <tbody>
-      @for (o of filtradas; track o.id) {
-        <tr>
-          <td>OS-{{ o.id }}</td><td>{{ o.cliente }}</td><td>{{ o.placa }}</td><td>{{ o.mecanico }}</td>
-          <td><span [class]="'badge ' + claseEstado(o.estado)">{{ o.estado }}</span></td>
-          <td>{{ o.ingreso }}</td><td class="num">{{ o.total.toFixed(2) }}</td>
-          <td><a [routerLink]="['/ordenes', o.id]">Ver</a></td>
-        </tr>
-      } @empty {
-        <tr><td colspan="8">No hay órdenes con ese filtro</td></tr>
-      }
-    </tbody>
-  </table>
-</div>
+@if (error) { <div class="aviso-error" role="alert">{{ error }}</div> }
 
-<div class="paginacion">
-  <small>Mostrando {{ filtradas.length }} órdenes</small>
-  @for (p of paginas; track p) {
-    <button [class.activo]="p === paginaActual" (click)="paginaActual = p">{{ p }}</button>
-  }
-</div>
+@if (pagina) {
+  <div class="tabla-wrap">
+    <table>
+      <thead><tr><th>N.º</th><th>Cliente</th><th>Placa</th><th>Mecánico</th><th>Estado</th><th>Ingreso</th><th class="num">Total</th><th>Acciones</th></tr></thead>
+      <tbody>
+        @for (o of pagina.content; track o.id) {
+          <tr>
+            <td style="white-space: nowrap;">{{ o.codigo }}</td><td>{{ o.cliente }}</td><td style="white-space: nowrap;">{{ o.placa }}</td><td>{{ o.mecanico }}</td>
+            <td><span [class]="'badge ' + o.estado.toLowerCase()">{{ o.estado }}</span></td>
+            <td>{{ o.fechaIngreso | date: 'dd/MM/yyyy' }}</td><td class="num">{{ o.total.toFixed(2) }}</td>
+            <td><a [routerLink]="['/ordenes', o.id]">Ver</a></td>
+          </tr>
+        } @empty {
+          <tr><td colspan="8">{{ sinOrdenes }}</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <app-paginacion [pagina]="pagina" (cambiar)="cargar($event)" />
+}

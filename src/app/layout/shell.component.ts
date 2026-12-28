@@ -25,6 +25,9 @@ export class ShellComponent {
   constructor(public auth: AuthService, private router: Router) {
     // El menu cambia segun el rol del usuario
     this.menu = this.todas.filter((o) => o.roles.includes(auth.rol));
+    if (auth.rol === 'MECANICO') {
+      this.menu = this.menu.map((o) => o.ruta === '/ordenes' ? { ...o, texto: 'Mis órdenes' } : o);
+    }
   }
 
   get inicial(): string {
