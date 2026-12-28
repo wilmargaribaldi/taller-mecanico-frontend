@@ -1,0 +1,19 @@
+<div class="card">
+  <h3>Trabajos realizados</h3>
+  @if (puedeEditar) {
+    <form [formGroup]="form" (ngSubmit)="guardar()">
+      @if (envio.error) { <div class="aviso-error" role="alert">{{ envio.error }}</div> }
+      <div class="campo"><label for="diagnostico">Diagnóstico</label><textarea id="diagnostico" rows="3" maxlength="500" formControlName="diagnostico"></textarea></div>
+      <div class="campo"><label for="trabajosRealizados">Trabajos realizados</label><textarea id="trabajosRealizados" rows="3" maxlength="500" formControlName="trabajosRealizados"></textarea></div>
+      <p class="ayuda">Un campo vacío conserva lo que ya estaba guardado.</p>
+      <div class="acciones">
+        <button type="submit" class="btn btn-sec btn-peq" [disabled]="vacio || envio.enviando">Guardar diagnóstico</button>
+      </div>
+    </form>
+  } @else {
+    <p>Diagnóstico: {{ orden.diagnostico || '—' }}<br>Trabajos: {{ orden.trabajosRealizados || '—' }}</p>
+  }
+
+  <!-- Cambio de estado y anulacion, que maneja la pantalla de la orden. -->
+  <ng-content />
+</div>

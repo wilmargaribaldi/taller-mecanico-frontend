@@ -1,0 +1,55 @@
+<h3 style="margin-top: 18px;">Vehículos</h3>
+@if (error) { <div class="aviso-error" role="alert">{{ error }}</div> }
+@if (pagina) {
+  <div class="tabla-wrap">
+    <table>
+      <thead><tr><th>Placa</th><th>Marca y modelo</th><th>Año</th><th>Acciones</th></tr></thead>
+      <tbody>
+        @for (v of pagina.content; track v.id) {
+          <tr [class.elegida]="v.id === historialDe?.id">
+            <td style="white-space: nowrap;">{{ v.placa }}</td><td>{{ v.marca }} {{ v.modelo }}</td><td>{{ v.anio }}</td>
+            <td>
+              <div class="acciones" style="justify-content: flex-start; margin-top: 0;">
+                <button type="button" class="btn btn-peq" (click)="verHistorial(v)">Historial</button>
+                <button type="button" class="btn btn-sec btn-peq" (click)="abrirForm(v)">Editar</button>
+                <button type="button" class="btn btn-pel btn-peq" (click)="eliminar(v)">Eliminar</button>
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="4">Sin vehículos registrados</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <app-paginacion [pagina]="pagina" (cambiar)="cargar($event)" />
+}
+<button type="button" class="btn btn-nar btn-peq" (click)="abrirForm(null)">+ Vehículo</button>
+
+@if (mostrarForm) {
+  <div style="margin-top: 12px;">
+    <app-vehiculo-form [clienteId]="cliente.id" [vehiculo]="enForm" (guardado)="vehiculoGuardado()" (cancelado)="mostrarForm = false" />
+  </div>
+}
+
+@if (historialDe) {
+  <h3 style="margin-top: 18px;">Historial del vehículo {{ historialDe.placa }}</h3>
+  @if (historial) {
+    <div class="tabla-wrap">
+      <table>
+        <thead><tr><th>Orden</th><th>Fecha</th><th>Mecánico</th><th>Estado</th></tr></thead>
+        <tbody>
+          @for (o of historial.content; track o.id) {
+            <tr>
+              <td style="white-space: nowrap;"><a [routerLink]="['/ordenes', o.id]">{{ o.codigo }}</a></td><td>{{ o.fechaIngreso | date: 'dd/MM/yyyy' }}</td><td>{{ o.mecanico }}</td>
+              <td><span [class]="'badge ' + o.estado.toLowerCase()">{{ o.estado }}</span></td>
+            </tr>
+          } @empty {
+            <tr><td colspan="4">Sin órdenes anteriores</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-paginacion [pagina]="historial" (cambiar)="cargarHistorial($event)" />
+  }
+}

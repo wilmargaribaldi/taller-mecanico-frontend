@@ -1,0 +1,55 @@
+<h2>Usuarios y roles</h2>
+
+<div class="card">
+  <div class="fila">
+    <div><label for="buscar">Buscar</label><input id="buscar" [(ngModel)]="buscar" (ngModelChange)="cargar(0)" placeholder="Nombre o correo"></div>
+    <div><label for="filtro-rol">Rol</label>
+      <select id="filtro-rol" [(ngModel)]="rol" (ngModelChange)="cargar(0)"><option value="">Todos</option>@for (r of roles; track r.id) { <option [value]="r.nombre">{{ r.nombre }}</option> }</select>
+    </div>
+  </div>
+</div>
+
+@if (error) { <div class="aviso-error" role="alert">{{ error }}</div> }
+
+@if (pagina) {
+  <div class="tabla-wrap" style="overflow-x: auto;">
+    <table>
+      <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead>
+      <tbody>
+        @for (u of pagina.content; track u.id) {
+          <tr>
+            <td>{{ u.nombre }}</td><td>{{ u.correo }}</td><td>{{ u.rol }}</td>
+            <td>@if (u.activo) { <span class="badge normal">Activo</span> } @else { <span class="badge">Inactivo</span> }</td>
+            <td style="white-space: nowrap;">
+              <button type="button" class="btn btn-sec btn-peq" (click)="editar(u)">Editar</button>
+              @if (u.activo) { <button type="button" class="btn btn-pel btn-peq" (click)="desactivar(u)">Desactivar</button> }
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="5">No hay usuarios con ese filtro</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <app-paginacion [pagina]="pagina" (cambiar)="cargar($event)" />
+}
+
+<form class="card" [formGroup]="form" (ngSubmit)="guardar()">
+  <h3>{{ editando === null ? 'Nuevo usuario' : 'Editar usuario' }}</h3>
+  @if (errorForm) { <div class="aviso-error" role="alert">{{ errorForm }}</div> }
+  <div class="fila">
+    <div><label for="nombre">Nombre</label><input id="nombre" formControlName="nombre" maxlength="100" autocomplete="off">@if (invalido('nombre')) { <span class="error">Obligatorio</span> }</div>
+    <div><label for="correo">Correo</label><input id="correo" type="email" formControlName="correo" maxlength="120" autocomplete="off">@if (invalido('correo')) { <span class="error">Correo inválido</span> }</div>
+    @if (editando === null) {
+      <div><label for="password">Contraseña</label><input id="password" type="password" formControlName="password" maxlength="72" autocomplete="new-password">@if (invalido('password')) { <span class="error">Mínimo 8 caracteres</span> }</div>
+    }
+    <div><label for="rolId">Rol</label>
+      <select id="rolId" formControlName="rolId">@for (r of roles; track r.id) { <option [ngValue]="r.id">{{ r.nombre }}</option> }</select>
+      @if (invalido('rolId')) { <span class="error">Elija un rol</span> }
+    </div>
+  </div>
+  <div class="acciones">
+    <button class="btn btn-sec" type="button" (click)="nuevo()">Cancelar</button>
+    <button class="btn" type="submit" [disabled]="form.invalid || enviando">Guardar usuario</button>
+  </div>
+</form>

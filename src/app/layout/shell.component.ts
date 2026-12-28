@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../core/auth.service';
 
@@ -6,8 +6,8 @@ interface OpcionMenu { texto: string; ruta: string; roles: string[]; }
 
 @Component({
   selector: 'app-shell',
-  standalone: true,
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './shell.component.html',
 })
 export class ShellComponent {
@@ -16,6 +16,8 @@ export class ShellComponent {
     { texto: 'Clientes y vehículos', ruta: '/clientes', roles: ['ADMINISTRADOR', 'RECEPCIONISTA'] },
     { texto: 'Órdenes', ruta: '/ordenes', roles: ['ADMINISTRADOR', 'RECEPCIONISTA', 'MECANICO'] },
     { texto: 'Repuestos', ruta: '/repuestos', roles: ['ADMINISTRADOR', 'RECEPCIONISTA', 'MECANICO'] },
+    { texto: 'Servicios', ruta: '/servicios', roles: ['ADMINISTRADOR', 'RECEPCIONISTA', 'MECANICO'] },
+    { texto: 'Usuarios', ruta: '/usuarios', roles: ['ADMINISTRADOR'] },
     { texto: 'Reportes', ruta: '/reportes', roles: ['ADMINISTRADOR'] },
   ];
   menu: OpcionMenu[];
@@ -23,6 +25,9 @@ export class ShellComponent {
   constructor(public auth: AuthService, private router: Router) {
     // El menu cambia segun el rol del usuario
     this.menu = this.todas.filter((o) => o.roles.includes(auth.rol));
+    if (auth.rol === 'MECANICO') {
+      this.menu = this.menu.map((o) => o.ruta === '/ordenes' ? { ...o, texto: 'Mis órdenes' } : o);
+    }
   }
 
   get inicial(): string {

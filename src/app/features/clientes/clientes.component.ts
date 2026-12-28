@@ -1,65 +1,143 @@
-import { Component } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
+import { mensajeError, Pagina } from '../../core/api';
+import { Cliente, ClienteService, OrdenResumen } from '../../core/cliente.service';
+import { PaginacionComponent } from '../../core/paginacion.component';
+import { Vehiculo, VehiculoService } from '../../core/vehiculo.service';
+import { ClienteFormComponent } from './cliente-form.component';
+import { VehiculosComponent } from './vehiculos.component';
 
 @Component({
   selector: 'app-clientes',
-  standalone: true,
-  imports: [FormsModule, ReactiveFormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, DatePipe, PaginacionComponent, ClienteFormComponent, VehiculosComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './clientes.component.html',
 })
 export class ClientesComponent {
-  // TODO semana 5: crear ClienteService con HttpClient y reemplazar estos datos de ejemplo
   buscar = '';
+  placa = '';
+  porPlaca: Pagina<Vehiculo> | null = null;
+  pagina: Pagina<Cliente> | null = null;
+  elegido: Cliente | null = null;
+  historial: Pagina<OrdenResumen> | null = null;
   mostrarForm = false;
-  clientes = [
-    { id: 1, documento: '74125896', nombres: 'Juan Pérez', telefono: '987654321', correo: 'juan.perez@correo.com', direccion: 'Av. Ejército 123' },
-    { id: 2, documento: '45871236', nombres: 'María Soto', telefono: '954123789', correo: 'maria.soto@correo.com', direccion: 'Calle Mercaderes 45' },
-    { id: 3, documento: '20458796', nombres: 'Transportes Andes', telefono: '958741236', correo: 'andes@correo.com', direccion: 'Parque Industrial' },
-    { id: 4, documento: '70123456', nombres: 'Pedro Luna', telefono: '941258963', correo: 'pedro.luna@correo.com', direccion: 'Av. Dolores 800' },
-  ];
-  vehiculos = [
-    { clienteId: 1, placa: 'ABC-123', marca: 'Toyota', modelo: 'Hilux', anio: 2018 },
-    { clienteId: 1, placa: 'XYZ-889', marca: 'Kia', modelo: 'Rio', anio: 2020 },
-    { clienteId: 2, placa: 'CDE-221', marca: 'Hyundai', modelo: 'Tucson', anio: 2019 },
-    { clienteId: 3, placa: 'BKT-554', marca: 'Volvo', modelo: 'FH', anio: 2017 },
-  ];
-  historial = [
-    { clienteId: 1, id: 142, placa: 'ABC-123', fecha: '23/11/2026', estado: 'Entregado' },
-    { clienteId: 1, id: 118, placa: 'XYZ-889', fecha: '02/11/2026', estado: 'Entregado' },
-    { clienteId: 2, id: 140, placa: 'CDE-221', fecha: '22/11/2026', estado: 'Reparación' },
-  ];
-  elegido = this.clientes[0];
+  enForm: Cliente | null = null; // cliente que se edita; null = nuevo
+  error = '';
+  private peticionLista?: Subscription;
+  private peticionHistorial?: Subscription;
+  private peticionPlaca?: Subscription;
+  private peticionDuenio?: Subscription;
 
-  // TODO semana 5: validadores (documento de 8 digitos, nombres obligatorios, correo con formato)
-  form = this.fb.group({
-    tipoDocumento: ['DNI'],
-    numeroDocumento: [''],
-    nombres: [''],
-    telefono: [''],
-    correo: [''],
-    direccion: [''],
-  });
-
-  constructor(private fb: FormBuilder) {}
-
-  get filtrados() {
-    const t = this.buscar.toLowerCase();
-    return this.clientes.filter((c) => c.nombres.toLowerCase().includes(t) || c.documento.includes(t));
+  constructor(private clientes: ClienteService, private vehiculos: VehiculoService) {
+    this.cargar(0);
   }
-  get vehiculosDelCliente() { return this.vehiculos.filter((v) => v.clienteId === this.elegido.id); }
-  get historialDelCliente() { return this.historial.filter((h) => h.clienteId === this.elegido.id); }
 
-  invalido(campo: string): boolean {
-    const c = this.form.get(campo);
-    return !!c && c.invalid && c.touched;
+  cargar(page: number): void {
+    this.error = '';
+    this.peticionLista?.unsubscribe(); // una respuesta atrasada no debe pisar a la actual
+    this.peticionLista = this.clientes.listar(this.buscar, page).subscribe({
+      next: (p) => {
+        // Al eliminar el ultimo de una pagina se retrocede a la anterior.
+        if (!p.content.length && p.page.number > 0) {
+          this.cargar(p.page.number - 1);
+          return;
+        }
+        this.pagina = p;
+        if (!this.elegido && p.content.length) {
+          this.elegir(p.content[0]);
+        }
+      },
+      error: (e: HttpErrorResponse) => this.error = mensajeError(e),
+    });
   }
-  claseEstado(estado: string): string { return estado.toLowerCase().replace('ó', 'o').replace('í', 'i'); }
 
-  elegir(c: any): void { this.elegido = c; }
+  buscarPlaca(page: number): void {
+    this.peticionPlaca?.unsubscribe();
+    if (!this.placa.trim()) {
+      this.porPlaca = null;
+      return;
+    }
+    this.peticionPlaca = this.vehiculos.buscar(this.placa, page).subscribe({
+      next: (p) => {
+        if (!p.content.length && p.page.number > 0) {
+          this.buscarPlaca(p.page.number - 1);
+          return;
+        }
+        this.porPlaca = p;
+      },
+      error: (e: HttpErrorResponse) => this.error = mensajeError(e),
+    });
+  }
 
-  guardar(): void {
-    // TODO: POST /api/clientes y refrescar la lista
+  elegirDuenio(vehiculo: Vehiculo): void {
+    this.peticionDuenio?.unsubscribe();
+    this.peticionDuenio = this.clientes.obtener(vehiculo.clienteId).subscribe({
+      next: (cliente) => this.elegir(cliente),
+      error: (e: HttpErrorResponse) => this.error = mensajeError(e),
+    });
+  }
+
+  // Un vehiculo cambio: la placa puede aparecer en el historial y en la busqueda.
+  recargarPorVehiculo(): void {
+    this.cargarHistorial(this.historial?.page.number ?? 0);
+    this.buscarPlaca(this.porPlaca?.page.number ?? 0);
+  }
+
+  elegir(cliente: Cliente): void {
+    this.error = '';
+    this.elegido = cliente;
+    this.historial = null;
+    this.cargarHistorial(0);
+  }
+
+  cargarHistorial(page: number): void {
+    this.peticionHistorial?.unsubscribe();
+    this.peticionHistorial = this.clientes.ordenes(this.elegido!.id, page).subscribe({
+      next: (p) => this.historial = p,
+      error: (e: HttpErrorResponse) => this.error = mensajeError(e),
+    });
+  }
+
+  nuevo(): void {
+    this.abrirForm(null);
+  }
+
+  editar(): void {
+    this.abrirForm(this.elegido);
+    window.scrollTo({ top: 0, behavior: 'smooth' }); // en tableta el formulario queda arriba de la ficha
+  }
+
+  private abrirForm(cliente: Cliente | null): void {
+    this.enForm = cliente;
+    this.mostrarForm = true;
+  }
+
+  clienteGuardado(cliente: Cliente): void {
     this.mostrarForm = false;
+    this.elegir(cliente);
+    this.cargar(this.pagina?.page.number ?? 0);
+    this.buscarPlaca(this.porPlaca?.page.number ?? 0); // muestra el nombre del duenio
+  }
+
+  eliminar(): void {
+    const cliente = this.elegido!;
+    if (!confirm(`¿Eliminar al cliente ${cliente.nombres}?`)) {
+      return;
+    }
+    this.error = '';
+    this.clientes.eliminar(cliente.id).subscribe({
+      next: () => {
+        if (this.enForm?.id === cliente.id) {
+          this.mostrarForm = false;
+        }
+        this.elegido = null;
+        this.cargar(this.pagina?.page.number ?? 0);
+      },
+      error: (e: HttpErrorResponse) => this.error = mensajeError(e), // 409 si tiene vehiculos
+    });
   }
 }

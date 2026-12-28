@@ -1,9 +1,11 @@
-import { CanActivateFn } from '@angular/router';
+import { inject } from '@angular/core';
+import { CanActivateFn, Router } from '@angular/router';
+import { AuthService } from './auth.service';
 
-/**
- * TODO semana 5: validar el rol segun route.data['roles'].
- *  - Si el rol del usuario no esta en la lista, redirigir a /dashboard (o a /ordenes para el mecanico).
- */
+/** Valida el rol contra route.data['roles']; si no le toca, lo manda a su pantalla de inicio. */
 export const rolGuard: CanActivateFn = (route) => {
-  return true;
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  const roles: string[] = route.data['roles'];
+  return roles.includes(auth.rol) || router.createUrlTree([auth.rol === 'MECANICO' ? '/ordenes' : '/dashboard']);
 };

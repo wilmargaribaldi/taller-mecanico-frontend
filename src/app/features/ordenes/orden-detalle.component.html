@@ -1,67 +1,98 @@
-<h2>Orden OS-{{ id }} · Seguimiento</h2>
+<h2>Orden {{ orden?.codigo }} · Seguimiento</h2>
+@if (error) { <div class="aviso-error" role="alert">{{ error }}</div> }
 
-<div class="card">
-  <div class="etapas">
-    @for (e of etapas; track e; let i = $index) {
-      <div class="etapa" [class.hecha]="i < indiceActual()" [class.actual]="i === indiceActual()"><i></i>{{ e }}</div>
-    }
-  </div>
-</div>
-
-<div class="dos-col">
+@if (orden) {
   <div class="card">
-    <h3>Cliente y vehículo</h3>
-    <p>Cliente: {{ orden.cliente }} · {{ orden.telefono }}<br>
-       Vehículo: {{ orden.vehiculo }}<br>
-       Kilometraje: {{ orden.kilometraje }} km<br>
-       Falla: {{ orden.falla }}<br>
-       Mecánico: {{ orden.mecanico }}</p>
+    <div class="etapas">
+      @for (e of etapas; track e.estado; let i = $index) {
+        <div class="etapa" [class.hecha]="i < indiceActual" [class.actual]="i === indiceActual"><i></i>{{ e.nombre }}</div>
+      }
+    </div>
+    @if (orden.estado === 'CANCELADO') { <p><span class="badge cancelado">CANCELADO</span> La orden fue anulada: el motivo está en el historial.</p> }
   </div>
 
-  <div class="card resumen-costos">
-    <h3>Cotización y pagos</h3>
-    <div><span>Mano de obra</span><span>S/ {{ costos.manoObra.toFixed(2) }}</span></div>
-    <div><span>Repuestos</span><span>S/ {{ costos.repuestos.toFixed(2) }}</span></div>
-    <div class="total"><span>Total</span><span>S/ {{ total.toFixed(2) }}</span></div>
-    <div><span>Pagado</span><span>S/ {{ costos.pagado.toFixed(2) }}</span></div>
-    <div><span>Saldo pendiente</span><span class="deuda">S/ {{ saldo.toFixed(2) }}</span></div>
-    <div class="acciones">
-      <button class="btn btn-ok btn-peq" (click)="mostrarPago = !mostrarPago">Registrar pago</button>
-      <button class="btn btn-sec btn-peq">Generar PDF</button>
+  <div class="dos-col">
+    <div class="card">
+      <h3>Cliente y vehículo</h3>
+      <p>Cliente: {{ orden.cliente.nombres }} · {{ orden.cliente.telefono }}<br>
+         Vehículo: {{ orden.vehiculo.marca }} {{ orden.vehiculo.modelo }} {{ orden.vehiculo.anio }} · {{ orden.vehiculo.placa }}<br>
+         Kilometraje: {{ orden.kilometraje }} km<br>
+         Ingreso: {{ orden.fechaIngreso | date: 'dd/MM/yyyy HH:mm' }}<br>
+         @if (orden.fechaEntrega) { Entregado: {{ orden.fechaEntrega | date: 'dd/MM/yyyy HH:mm' }} }
+         @else { Entrega estimada: {{ orden.fechaEntregaEst | date: 'dd/MM/yyyy' }} }<br>
+         Prioridad: {{ orden.prioridad }}<br>
+         Falla: {{ orden.fallaReportada }}<br>
+         Mecánico: {{ orden.mecanico.nombre }}</p>
+
+      @if (abierta && rol !== 'MECANICO') {
+        @if (!editando) {
+          <button type="button" class="btn btn-sec btn-peq" (click)="abrirEdicion()">Editar orden</button>
+        } @else {
+          <form [formGroup]="form" (ngSubmit)="guardarEdicion()">
+            @if (edicion.error) { <div class="aviso-error" role="alert">{{ edicion.error }}</div> }
+            <div class="campo"><label for="fallaReportada">Falla reportada</label><textarea id="fallaReportada" rows="3" maxlength="500" formControlName="fallaReportada"></textarea>
+              @if (invalido('fallaReportada')) { <span class="error">Entre 10 y 500 caracteres</span> }
+            </div>
+            <div class="fila">
+              <div><label for="mecanicoId">Mecánico</label>
+                <select id="mecanicoId" formControlName="mecanicoId">@for (m of mecanicos; track m.id) { <option [ngValue]="m.id">{{ m.nombre }}</option> }</select>
+              </div>
+              <div><label for="prioridad">Prioridad</label>
+                <select id="prioridad" formControlName="prioridad"><option value="NORMAL">Normal</option><option value="URGENTE">Urgente</option></select>
+              </div>
+              <div><label for="fechaEntregaEst">Entrega estimada</label><input id="fechaEntregaEst" type="date" [min]="orden.fechaIngreso.slice(0, 10)" formControlName="fechaEntregaEst">
+                @if (invalido('fechaEntregaEst')) { <span class="error">No puede ser anterior al ingreso</span> }
+              </div>
+            </div>
+            <div class="acciones">
+              <button type="button" class="btn btn-sec btn-peq" (click)="editando = false">Cancelar</button>
+              <button type="submit" class="btn btn-peq" [disabled]="form.invalid || edicion.enviando">Guardar cambios</button>
+            </div>
+          </form>
+        }
+      }
     </div>
-    @if (mostrarPago) {
-      <div class="fila" style="margin-top: 10px;">
-        <div><label>Monto</label><input type="number" [(ngModel)]="montoPago"></div>
-        <div class="fijo"><button class="btn btn-peq" (click)="registrarPago()">Guardar pago</button></div>
+
+    <app-cotizaciones [orden]="orden" (cambio)="cargar()" style="display: grid;" />
+  </div>
+
+  <div class="dos-col">
+    <div class="card">
+      <h3>Historial de estados</h3>
+      <div class="tabla-wrap" style="overflow-x: auto;">
+        <table>
+          <thead><tr><th>Fecha</th><th>Estado</th><th>Usuario</th><th>Comentario</th></tr></thead>
+          <tbody>
+            @for (h of historial; track $index) {
+              <tr><td>{{ h.fecha | date: 'dd/MM HH:mm' }}</td><td>{{ h.estado }}</td><td>{{ h.usuario }}</td><td>{{ h.comentario || '—' }}</td></tr>
+            }
+          </tbody>
+        </table>
       </div>
-      <small>TODO: el monto debe ser mayor a 0 y no superar el saldo.</small>
-    }
-  </div>
-</div>
-
-<div class="dos-col">
-  <div class="card">
-    <h3>Historial de estados</h3>
-    <div class="tabla-wrap">
-      <table>
-        <thead><tr><th>Fecha</th><th>Estado</th><th>Usuario</th></tr></thead>
-        <tbody>@for (h of historial; track h.fecha) { <tr><td>{{ h.fecha }}</td><td>{{ h.estado }}</td><td>{{ h.usuario }}</td></tr> }</tbody>
-      </table>
     </div>
+
+    <!-- display: grid para que la tarjeta ocupe todo el alto de la fila -->
+    <app-trabajos [orden]="orden" (cambio)="cargar()" style="display: grid;">
+      @if (estado.error) { <div class="aviso-error" role="alert">{{ estado.error }}</div> }
+      @if (siguiente) {
+        <div class="fila">
+          <div><label for="comentario">Comentario (opcional)</label><input id="comentario" [(ngModel)]="comentario" maxlength="200"></div>
+          <div class="fijo"><button type="button" class="btn btn-nar btn-peq" [disabled]="estado.enviando" (click)="cambiarEstado(siguiente)">Pasar a {{ siguiente }}</button></div>
+        </div>
+      }
+      @if (orden.estado === 'DIAGNOSTICO') { <p class="ayuda">Sigue la cotización: con el diagnóstico registrado, Recepción genera el monto.</p> }
+      @if (orden.estado === 'COTIZADO') { <p class="ayuda">Falta la respuesta del cliente a la cotización.</p> }
+
+      @if (abierta && rol === 'ADMINISTRADOR') {
+        <div class="fila" style="margin-top: 12px;">
+          <div><label for="motivo">Motivo de la anulación</label><input id="motivo" [(ngModel)]="motivo" maxlength="200"></div>
+          <div class="fijo"><button type="button" class="btn btn-pel btn-peq" [disabled]="!motivo.trim() || estado.enviando" (click)="anular()">Anular orden</button></div>
+        </div>
+      }
+    </app-trabajos>
   </div>
 
-  <div class="card">
-    <h3>Trabajos realizados</h3>
-    <ul>@for (t of trabajos; track t) { <li>{{ t }}</li> }</ul>
-    <div class="campo"><label>Diagnóstico</label><textarea rows="3" [(ngModel)]="diagnostico"></textarea></div>
-    <div class="fila">
-      <div><label>Cambiar estado</label>
-        <select [(ngModel)]="nuevoEstado">@for (e of etapas; track e) { <option>{{ e }}</option> }</select>
-      </div>
-      <div class="fijo"><button class="btn btn-nar btn-peq" (click)="cambiarEstado()">Cambiar de estado</button></div>
-      <div class="fijo"><button class="btn btn-sec btn-peq" (click)="guardarDiagnostico()">Guardar diagnóstico</button></div>
-    </div>
-  </div>
-</div>
+  <app-orden-repuestos [orden]="orden" (cambio)="cargar()" />
+}
 
 <a routerLink="/ordenes">← Volver al listado</a>
