@@ -1,35 +1,57 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { Subscription } from 'rxjs';
+import { mensajeError, Pagina } from '../../core/api';
+import { AuthService } from '../../core/auth.service';
+import { FiltrosOrden, OrdenListado, OrdenService } from '../../core/orden.service';
+import { PaginacionComponent } from '../../core/paginacion.component';
+import { Mecanico, UsuarioService } from '../../core/usuario.service';
 
 @Component({
   selector: 'app-ordenes-lista',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, DatePipe, PaginacionComponent],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './ordenes-lista.component.html',
 })
 export class OrdenesListaComponent {
-  // TODO semana 5-6: OrdenService con GET /api/ordenes (filtros y paginacion en el servidor)
-  buscar = '';
-  estado = '';
-  estados = ['Recibido', 'Diagnóstico', 'Cotizado', 'Aprobado', 'Reparación', 'Listo', 'Entregado', 'Cancelado'];
-  ordenes = [
-    { id: 142, cliente: 'Juan Pérez', placa: 'ABC-123', mecanico: 'Carlos R.', estado: 'Reparación', ingreso: '23/11/2026', total: 285 },
-    { id: 141, cliente: 'María Soto', placa: 'XYZ-889', mecanico: 'Luis P.', estado: 'Listo', ingreso: '22/11/2026', total: 540 },
-    { id: 140, cliente: 'Transportes Andes', placa: 'BKT-554', mecanico: 'Carlos R.', estado: 'Diagnóstico', ingreso: '22/11/2026', total: 0 },
-    { id: 139, cliente: 'Pedro Luna', placa: 'CDE-221', mecanico: 'Miguel A.', estado: 'Entregado', ingreso: '21/11/2026', total: 180 },
-    { id: 138, cliente: 'Ana Ríos', placa: 'FGH-410', mecanico: 'Luis P.', estado: 'Recibido', ingreso: '21/11/2026', total: 0 },
-  ];
-  paginas = [1, 2, 3];
-  paginaActual = 1;
+  estados = ['RECIBIDO', 'DIAGNOSTICO', 'COTIZADO', 'APROBADO', 'REPARACION', 'LISTO', 'ENTREGADO', 'CANCELADO'];
+  filtros: FiltrosOrden = { buscar: '', estado: '', mecanicoId: null, desde: '', hasta: '' };
+  mecanicos: Mecanico[] = [];
+  pagina: Pagina<OrdenListado> | null = null;
+  error = '';
+  readonly esMecanico: boolean;
+  private peticion?: Subscription;
 
-  get filtradas() {
-    const t = this.buscar.toLowerCase();
-    return this.ordenes.filter((o) =>
-      (o.placa.toLowerCase().includes(t) || o.cliente.toLowerCase().includes(t)) && (!this.estado || o.estado === this.estado));
+  constructor(private ordenes: OrdenService, auth: AuthService, usuarios: UsuarioService) {
+    this.esMecanico = auth.rol === 'MECANICO';
+    // El Mecanico solo ve las suyas y el backend le niega la lista de mecanicos.
+    if (!this.esMecanico) {
+      usuarios.mecanicos().subscribe({
+        next: (m) => this.mecanicos = m,
+        error: (e: HttpErrorResponse) => this.error = mensajeError(e),
+      });
+    }
+    this.cargar(0);
   }
 
-  claseEstado(estado: string): string {
-    return estado.toLowerCase().replace('ó', 'o').replace('í', 'i');
+  get sinOrdenes(): string {
+    return this.esMecanico && !Object.values(this.filtros).some(Boolean)
+      ? 'No tiene órdenes asignadas'
+      : 'No hay órdenes con ese filtro';
+  }
+
+  cargar(page: number): void {
+    this.error = '';
+    this.peticion?.unsubscribe(); // una respuesta atrasada no debe pisar a la actual
+    this.peticion = this.ordenes.listar(this.filtros, page).subscribe({
+      next: (p) => this.pagina = p,
+      error: (e: HttpErrorResponse) => {
+        this.pagina = null; // la tabla anterior no corresponde a estos filtros
+        this.error = mensajeError(e); // p. ej. "desde" posterior a "hasta"
+      },
+    });
   }
 }
