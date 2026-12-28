@@ -169,7 +169,7 @@
   @if (modal === 'cliente') {
     <app-cliente-form (guardado)="clienteCreado($event)" (cancelado)="cerrarModal()" />
   }
-  @if (modal === 'vehiculo') {
-    <app-vehiculo-form [clienteId]="cliente!.id" (guardado)="vehiculoCreado($event)" (cancelado)="cerrarModal()" />
+  @if (modal === 'vehiculo' && cliente) {
+    <app-vehiculo-form [clienteId]="cliente.id" (guardado)="vehiculoCreado($event)" (cancelado)="cerrarModal()" />
   }
 </dialog>

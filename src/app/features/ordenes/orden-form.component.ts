@@ -149,7 +149,8 @@ export class OrdenFormComponent {
   }
 
   cerrarModal(): void {
-    this.dialogo.nativeElement.close(); // el evento (close) limpia this.modal
+    this.modal = ''; // no esperar al evento (close), que llega despues
+    this.dialogo.nativeElement.close();
   }
 
   clienteCreado(cliente: Cliente): void {
