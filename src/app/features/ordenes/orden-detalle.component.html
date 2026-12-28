@@ -53,14 +53,7 @@
       }
     </div>
 
-    <div class="card">
-      <h3>Cotización y pagos</h3>
-      <div class="resumen-costos">
-        <div class="total"><span>Total</span><span>S/ {{ orden.total.toFixed(2) }}</span></div>
-        <div><span>Pagado</span><span>S/ {{ orden.pagado.toFixed(2) }}</span></div>
-        <div><span>Saldo pendiente</span><span class="deuda">S/ {{ orden.saldo.toFixed(2) }}</span></div>
-      </div>
-    </div>
+    <app-cotizaciones [orden]="orden" (cambio)="cargar()" style="display: grid;" />
   </div>
 
   <div class="dos-col">

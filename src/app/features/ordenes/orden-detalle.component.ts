@@ -10,6 +10,7 @@ import { Envio } from '../../core/envio';
 import { CambioEstado, Orden, OrdenEdicion, OrdenService } from '../../core/orden.service';
 import { Mecanico, UsuarioService } from '../../core/usuario.service';
 import { largoFalla, noAntesDe } from '../../core/validadores';
+import { CotizacionesComponent } from './cotizaciones.component';
 import { OrdenRepuestosComponent } from './orden-repuestos.component';
 import { TrabajosComponent } from './trabajos.component';
 
@@ -24,7 +25,7 @@ const SIGUIENTE: Record<string, { estado: string; roles: string[] }> = {
 
 @Component({
   selector: 'app-orden-detalle',
-  imports: [FormsModule, ReactiveFormsModule, RouterLink, DatePipe, TrabajosComponent, OrdenRepuestosComponent],
+  imports: [FormsModule, ReactiveFormsModule, RouterLink, DatePipe, TrabajosComponent, OrdenRepuestosComponent, CotizacionesComponent],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './orden-detalle.component.html',
 })
