@@ -1,25 +1,19 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { AbstractControl, FormBuilder, FormsModule, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { mensajeError, Pagina } from '../../core/api';
-import { Cliente, ClienteDatos, ClienteService, OrdenResumen } from '../../core/cliente.service';
+import { Cliente, ClienteService, OrdenResumen } from '../../core/cliente.service';
 import { PaginacionComponent } from '../../core/paginacion.component';
-import { obligatorio } from '../../core/validadores';
 import { Vehiculo, VehiculoService } from '../../core/vehiculo.service';
+import { ClienteFormComponent } from './cliente-form.component';
 import { VehiculosComponent } from './vehiculos.component';
-
-// Igual que ClienteRequest: un DNI tiene 8 digitos; los demas tipos solo validan la longitud.
-function dniValido(form: AbstractControl): ValidationErrors | null {
-  const { tipoDocumento, numeroDocumento } = form.value;
-  return tipoDocumento === 'DNI' && !/^\d{8}$/.test((numeroDocumento ?? '').trim()) ? { dni: true } : null;
-}
 
 @Component({
   selector: 'app-clientes',
-  imports: [FormsModule, ReactiveFormsModule, RouterLink, DatePipe, PaginacionComponent, VehiculosComponent],
+  imports: [FormsModule, RouterLink, DatePipe, PaginacionComponent, ClienteFormComponent, VehiculosComponent],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './clientes.component.html',
 })
@@ -31,35 +25,15 @@ export class ClientesComponent {
   elegido: Cliente | null = null;
   historial: Pagina<OrdenResumen> | null = null;
   mostrarForm = false;
-  editando: number | null = null; // id del cliente en el formulario; null = nuevo
-  enviando = false;
+  enForm: Cliente | null = null; // cliente que se edita; null = nuevo
   error = '';
-  errorForm = '';
   private peticionLista?: Subscription;
   private peticionHistorial?: Subscription;
   private peticionPlaca?: Subscription;
   private peticionDuenio?: Subscription;
 
-  form = this.fb.group({
-    tipoDocumento: ['DNI'],
-    numeroDocumento: ['', obligatorio],
-    nombres: ['', obligatorio],
-    telefono: ['', obligatorio],
-    correo: ['', Validators.email],
-    direccion: [''],
-  }, { validators: dniValido });
-
-  constructor(private fb: FormBuilder, private clientes: ClienteService, private vehiculos: VehiculoService) {
+  constructor(private clientes: ClienteService, private vehiculos: VehiculoService) {
     this.cargar(0);
-  }
-
-  get documentoInvalido(): boolean {
-    return this.invalido('numeroDocumento') || (this.form.hasError('dni') && this.form.controls.numeroDocumento.touched);
-  }
-
-  invalido(campo: string): boolean {
-    const c = this.form.get(campo);
-    return !!c && c.invalid && c.touched;
   }
 
   cargar(page: number): void {
@@ -138,28 +112,15 @@ export class ClientesComponent {
   }
 
   private abrirForm(cliente: Cliente | null): void {
-    this.editando = cliente?.id ?? null;
-    this.errorForm = '';
-    this.form.reset(cliente ?? { tipoDocumento: 'DNI' });
+    this.enForm = cliente;
     this.mostrarForm = true;
   }
 
-  guardar(): void {
-    this.errorForm = '';
-    this.enviando = true;
-    this.clientes.guardar(this.editando, this.form.value as ClienteDatos).subscribe({
-      next: (cliente) => {
-        this.enviando = false;
-        this.mostrarForm = false;
-        this.elegir(cliente);
-        this.cargar(this.pagina?.page.number ?? 0);
-        this.buscarPlaca(this.porPlaca?.page.number ?? 0); // muestra el nombre del duenio
-      },
-      error: (e: HttpErrorResponse) => {
-        this.enviando = false;
-        this.errorForm = mensajeError(e);
-      },
-    });
+  clienteGuardado(cliente: Cliente): void {
+    this.mostrarForm = false;
+    this.elegir(cliente);
+    this.cargar(this.pagina?.page.number ?? 0);
+    this.buscarPlaca(this.porPlaca?.page.number ?? 0); // muestra el nombre del duenio
   }
 
   eliminar(): void {
@@ -170,7 +131,7 @@ export class ClientesComponent {
     this.error = '';
     this.clientes.eliminar(cliente.id).subscribe({
       next: () => {
-        if (this.editando === cliente.id) {
+        if (this.enForm?.id === cliente.id) {
           this.mostrarForm = false;
         }
         this.elegido = null;

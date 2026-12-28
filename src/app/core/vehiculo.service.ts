@@ -25,8 +25,8 @@ export class VehiculoService {
     return this.http.get<Pagina<Vehiculo>>(URL, { params: { placa, page } });
   }
 
-  listarPorCliente(clienteId: number, page: number): Observable<Pagina<Vehiculo>> {
-    return this.http.get<Pagina<Vehiculo>>(`${API_URL}/api/clientes/${clienteId}/vehiculos`, { params: { page } });
+  listarPorCliente(clienteId: number, page: number, size = 10): Observable<Pagina<Vehiculo>> {
+    return this.http.get<Pagina<Vehiculo>>(`${API_URL}/api/clientes/${clienteId}/vehiculos`, { params: { page, size } });
   }
 
   // Sin id crea el vehiculo; con id lo actualiza.
