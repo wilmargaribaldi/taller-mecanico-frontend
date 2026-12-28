@@ -2,6 +2,9 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { API_URL, Pagina } from './api';
+import { Cliente } from './cliente.service';
+import { Mecanico } from './usuario.service';
+import { Vehiculo } from './vehiculo.service';
 
 // Como OrdenRequest: sin precios ni fecha de ingreso, los pone el servidor.
 export interface OrdenNueva {
@@ -34,6 +37,38 @@ export interface FiltrosOrden {
   hasta: string;
 }
 
+export interface LineaServicio { id: number; nombre: string; cantidad: number; precio: number; }
+export interface LineaRepuesto { id: number; codigo: string; nombre: string; cantidad: number; precioUnitario: number; }
+// Como OrdenResponse: trae cliente y vehiculo porque el Mecanico no puede pedirlos aparte.
+export interface Orden {
+  id: number;
+  codigo: string;
+  estado: string;
+  prioridad: string;
+  fechaIngreso: string;
+  fechaEntregaEst: string;
+  fechaEntrega: string | null;
+  kilometraje: number;
+  fallaReportada: string;
+  diagnostico: string | null;
+  trabajosRealizados: string | null;
+  cliente: Cliente;
+  vehiculo: Vehiculo;
+  mecanico: Mecanico;
+  servicios: LineaServicio[];
+  repuestos: LineaRepuesto[];
+  total: number;
+  pagado: number;
+  saldo: number;
+}
+export interface OrdenEdicion {
+  fallaReportada: string;
+  prioridad: string;
+  mecanicoId: number;
+  fechaEntregaEst: string;
+}
+export interface CambioEstado { fecha: string; estado: string; usuario: string; comentario: string | null; }
+
 const URL = `${API_URL}/api/ordenes`;
 
 @Injectable({ providedIn: 'root' })
@@ -47,5 +82,26 @@ export class OrdenService {
 
   crear(datos: OrdenNueva): Observable<{ id: number }> {
     return this.http.post<{ id: number }>(URL, datos);
+  }
+
+  obtener(id: number): Observable<Orden> {
+    return this.http.get<Orden>(`${URL}/${id}`);
+  }
+
+  editar(id: number, datos: OrdenEdicion): Observable<Orden> {
+    return this.http.put<Orden>(`${URL}/${id}`, datos);
+  }
+
+  // shortcut: una sola pagina de 100 cambios; una orden normal tiene menos de 10.
+  historial(id: number): Observable<Pagina<CambioEstado>> {
+    return this.http.get<Pagina<CambioEstado>>(`${URL}/${id}/historial`, { params: { size: 100 } });
+  }
+
+  cambiarEstado(id: number, estado: string, comentario: string): Observable<Orden> {
+    return this.http.patch<Orden>(`${URL}/${id}/estado`, { estado, comentario });
+  }
+
+  anular(id: number, comentario: string): Observable<Orden> {
+    return this.http.patch<Orden>(`${URL}/${id}/anular`, { comentario });
   }
 }

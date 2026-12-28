@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, ViewChild } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { AbstractControl, FormBuilder, FormsModule, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { mensajeError, Pagina } from '../../core/api';
@@ -9,22 +9,13 @@ import { OrdenNueva, OrdenService } from '../../core/orden.service';
 import { Repuesto, RepuestoService } from '../../core/repuesto.service';
 import { Servicio, ServicioService } from '../../core/servicio.service';
 import { Mecanico, UsuarioService } from '../../core/usuario.service';
+import { largoFalla, noAntesDe } from '../../core/validadores';
 import { Vehiculo, VehiculoService } from '../../core/vehiculo.service';
 import { ClienteFormComponent } from '../clientes/cliente-form.component';
 import { VehiculoFormComponent } from '../clientes/vehiculo-form.component';
 
 // AAAA-MM-DD en hora local (toISOString daria la fecha UTC: otro dia desde las 19:00 en Peru).
 const HOY = new Date().toLocaleDateString('en-CA');
-
-// Como OrdenRequest: de 10 a 500 caracteres sin contar los espacios de los extremos.
-function largoFalla(c: AbstractControl): ValidationErrors | null {
-  const largo = (c.value ?? '').trim().length;
-  return largo >= 10 && largo <= 500 ? null : { largo: true };
-}
-
-function desdeHoy(c: AbstractControl): ValidationErrors | null {
-  return c.value && c.value < HOY ? { pasada: true } : null;
-}
 
 const entero = Validators.pattern(/^\d+$/);
 
@@ -60,7 +51,7 @@ export class OrdenFormComponent {
     fallaReportada: ['', largoFalla],
     mecanicoId: [null as number | null, Validators.required],
     prioridad: ['NORMAL'],
-    fechaEntregaEst: ['', [Validators.required, desdeHoy]],
+    fechaEntregaEst: ['', [Validators.required, noAntesDe(HOY)]],
     servicios: this.fb.array([this.filaServicio()], Validators.required), // required: al menos una fila
     repuestos: this.fb.array<ReturnType<OrdenFormComponent['filaRepuesto']>>([]),
   });

@@ -1,43 +1,132 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { forkJoin, Subscription } from 'rxjs';
+import { mensajeError } from '../../core/api';
+import { AuthService } from '../../core/auth.service';
+import { Envio } from '../../core/envio';
+import { CambioEstado, Orden, OrdenEdicion, OrdenService } from '../../core/orden.service';
+import { Mecanico, UsuarioService } from '../../core/usuario.service';
+import { largoFalla, noAntesDe } from '../../core/validadores';
+
+// Siguiente etapa que se pide a mano y quien puede pedirla (igual que OrdenService del backend).
+// COTIZADO y APROBADO salen de las cotizaciones.
+const SIGUIENTE: Record<string, { estado: string; roles: string[] }> = {
+  RECIBIDO: { estado: 'DIAGNOSTICO', roles: ['ADMINISTRADOR', 'MECANICO'] },
+  APROBADO: { estado: 'REPARACION', roles: ['ADMINISTRADOR', 'MECANICO'] },
+  REPARACION: { estado: 'LISTO', roles: ['ADMINISTRADOR', 'MECANICO'] },
+  LISTO: { estado: 'ENTREGADO', roles: ['ADMINISTRADOR', 'RECEPCIONISTA'] },
+};
 
 @Component({
   selector: 'app-orden-detalle',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, ReactiveFormsModule, RouterLink, DatePipe],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './orden-detalle.component.html',
 })
 export class OrdenDetalleComponent {
-  id: string | null;
-  etapas = ['Recibido', 'Diagnóstico', 'Cotizado', 'Aprobado', 'Reparación', 'Listo', 'Entregado'];
-  estadoActual = 'Reparación';
-
-  // TODO semana 6: reemplazar estos datos por GET /api/ordenes/{id}
-  orden = { cliente: 'Juan Pérez', telefono: '987 654 321', vehiculo: 'Toyota Hilux 2018 · ABC-123', kilometraje: 84500, falla: 'Ruido al frenar', mecanico: 'Carlos R.' };
-  costos = { manoObra: 200, repuestos: 85, pagado: 100 };
-  historial = [
-    { fecha: '23/11 14:30', estado: 'Recibido', usuario: 'Rosa C.' },
-    { fecha: '23/11 15:10', estado: 'Diagnóstico', usuario: 'Carlos R.' },
-    { fecha: '23/11 16:00', estado: 'Cotizado', usuario: 'Carlos R.' },
-    { fecha: '23/11 17:20', estado: 'Aprobado', usuario: 'Rosa C.' },
-    { fecha: '24/11 09:05', estado: 'Reparación', usuario: 'Carlos R.' },
+  readonly etapas = [
+    { estado: 'RECIBIDO', nombre: 'Recibido' },
+    { estado: 'DIAGNOSTICO', nombre: 'Diagnóstico' },
+    { estado: 'COTIZADO', nombre: 'Cotizado' },
+    { estado: 'APROBADO', nombre: 'Aprobado' },
+    { estado: 'REPARACION', nombre: 'Reparación' },
+    { estado: 'LISTO', nombre: 'Listo' },
+    { estado: 'ENTREGADO', nombre: 'Entregado' },
   ];
-  trabajos = ['Cambio de pastillas delanteras', 'Rectificado de discos', 'Purga del sistema de frenos'];
-  diagnostico = 'Pastillas desgastadas; discos con rayas leves.';
-  nuevoEstado = 'Listo';
-  montoPago = 0;
-  mostrarPago = false;
+  readonly id: number;
+  readonly rol: string;
+  orden: Orden | null = null;
+  historial: CambioEstado[] = [];
+  mecanicos: Mecanico[] = [];
+  editando = false;
+  comentario = '';
+  motivo = '';
+  error = '';
+  readonly estado = new Envio(() => this.cargar());
+  readonly edicion = new Envio(() => this.cargar());
+  private peticion?: Subscription;
 
-  constructor(route: ActivatedRoute) {
-    this.id = route.snapshot.paramMap.get('id');
+  form = this.fb.group({
+    fallaReportada: ['', largoFalla],
+    prioridad: ['NORMAL'],
+    mecanicoId: [null as number | null, Validators.required],
+    fechaEntregaEst: [''],
+  });
+
+  constructor(
+    private fb: FormBuilder, private ordenes: OrdenService, private usuarios: UsuarioService,
+    auth: AuthService, route: ActivatedRoute,
+  ) {
+    this.id = Number(route.snapshot.paramMap.get('id'));
+    this.rol = auth.rol;
+    this.cargar();
   }
 
-  get total(): number { return this.costos.manoObra + this.costos.repuestos; }
-  get saldo(): number { return this.total - this.costos.pagado; }
-  indiceActual(): number { return this.etapas.indexOf(this.estadoActual); }
+  get abierta(): boolean { return !!this.orden && !['ENTREGADO', 'CANCELADO'].includes(this.orden.estado); }
+  get indiceActual(): number { return this.etapas.findIndex((e) => e.estado === this.orden?.estado); }
 
-  cambiarEstado(): void { /* TODO: PATCH /api/ordenes/{id}/estado */ }
-  registrarPago(): void { /* TODO: POST /api/ordenes/{id}/pagos */ this.mostrarPago = false; }
-  guardarDiagnostico(): void { /* TODO: PATCH /api/ordenes/{id}/diagnostico */ }
+  // null = a este rol no le toca avanzar la orden ahora.
+  get siguiente(): string | null {
+    const paso = SIGUIENTE[this.orden?.estado ?? ''];
+    return paso?.roles.includes(this.rol) ? paso.estado : null;
+  }
+
+  cargar(): void {
+    this.peticion?.unsubscribe(); // una respuesta atrasada no debe pisar a la actual
+    this.peticion = forkJoin({ orden: this.ordenes.obtener(this.id), historial: this.ordenes.historial(this.id) }).subscribe({
+      next: ({ orden, historial }) => {
+        this.error = '';
+        this.orden = orden;
+        this.historial = historial.content;
+      },
+      error: (e: HttpErrorResponse) => this.error = mensajeError(e), // p. ej. 403: orden de otro mecanico
+    });
+  }
+
+  cambiarEstado(nuevo: string): void {
+    if (nuevo === 'ENTREGADO') {
+      // Con saldo solo el Administrador puede entregar: su confirmacion es la autorizacion.
+      const pregunta = this.orden!.saldo > 0 && this.rol === 'ADMINISTRADOR'
+        ? `La orden tiene un saldo pendiente de S/ ${this.orden!.saldo.toFixed(2)}. ¿Autoriza la entrega?`
+        : '¿Entregar el vehículo? La orden ya no se podrá modificar.';
+      if (!confirm(pregunta)) {
+        return;
+      }
+    }
+    this.estado.enviar(this.ordenes.cambiarEstado(this.id, nuevo, this.comentario), () => this.comentario = '');
+  }
+
+  anular(): void {
+    if (!confirm(`¿Anular la orden ${this.orden!.codigo}? Los repuestos vuelven al stock y no se puede deshacer.`)) {
+      return;
+    }
+    this.estado.enviar(this.ordenes.anular(this.id, this.motivo.trim()), () => this.motivo = '');
+  }
+
+  // ---- edicion
+
+  abrirEdicion(): void {
+    const orden = this.orden!;
+    this.edicion.error = '';
+    this.form.controls.fechaEntregaEst.setValidators([Validators.required, noAntesDe(orden.fechaIngreso.slice(0, 10))]);
+    this.form.reset({ ...orden, mecanicoId: orden.mecanico.id });
+    this.editando = true;
+    this.usuarios.mecanicos().subscribe({
+      // El asignado puede estar ya inactivo y no venir en la lista: se conserva como opcion.
+      next: (m) => this.mecanicos = m.some((x) => x.id === orden.mecanico.id) ? m : [orden.mecanico, ...m],
+      error: (e: HttpErrorResponse) => this.edicion.error = mensajeError(e),
+    });
+  }
+
+  invalido(campo: string): boolean {
+    const c = this.form.get(campo);
+    return !!c && c.invalid && c.touched;
+  }
+
+  guardarEdicion(): void {
+    this.edicion.enviar(this.ordenes.editar(this.id, this.form.value as OrdenEdicion), () => this.editando = false);
+  }
 }
